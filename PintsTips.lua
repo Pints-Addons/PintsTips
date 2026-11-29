@@ -18,7 +18,7 @@ _G.PintsTips = PT
 
 local DEFAULTS = {
 	classColor = true, title = true, guild = true, talents = true, talentPeek = true, gearscore = true, ilvl = true, target = true, zone = true, compareRight = true, compareShift = true,
-	itemLevel = true, itemScore = true, charFrame = true, usedFor = true, counts = true, recipeAlts = true, itemID = false, unitHistory = true, notesTips = true, foreverTag = true, rims = true, anchor = "default", ax = -40, ay = 120, inCombat = true, minimap = {},
+	itemLevel = true, itemScore = true, charFrame = true, usedFor = true, counts = true, recipeAlts = true, itemID = false, unitHistory = true, notesTips = true, foreverTag = true, rims = true, gather = true, anchor = "default", ax = -40, ay = 120, inCombat = true, minimap = {},
 }
 local db
 local function Print(m) print("|cffd4a017Pint's Tips:|r " .. m) end
@@ -408,8 +408,8 @@ function PT.EquippedHeader(tt)
 	if first and first:GetText() == label then first:SetFontObject(headFont); first:SetTextColor(1, 0.82, 0) end
 end
 
--- comparing gear: what you're wearing sits to the LEFT of the item you're looking at, a little smaller, its bottom
--- edge lined up with the bottom of the item's tooltip. If there's no room on the left, it goes on the right instead.
+-- comparing gear: what you're wearing sits to the RIGHT of the item you're looking at, a little smaller, its bottom
+-- edge lined up with the bottom of the item's tooltip; near the right edge of the screen the item's tooltip moves left.
 local SMALL = 0.85
 local function Px(f, v) return v and v * f:GetEffectiveScale() end
 local function Arrange()
@@ -424,35 +424,35 @@ local function Arrange()
 	for _, t in ipairs({ s1, two and s2 or nil }) do
 		if not t.ptBase then t.ptBase = t:GetScale(); t:SetScale(t.ptBase * SMALL) end
 	end
-	-- room on the left? (the game keeps tooltips on screen: one pushed off the left edge gets shoved back on - right on
-	-- top of the item's tooltip. So with no room there, the worn gear goes on the right instead.)
-	local w1 = s1:GetWidth() * s1:GetEffectiveScale()
-	local w2 = two and (s2:GetWidth() * s2:GetEffectiveScale()) or 0
-	local need = w1 + (two and (w2 + 2 * s1:GetEffectiveScale()) or 0) + 4
-	local mainLeft, mainRight = Px(main, main:GetLeft()), Px(main, main:GetRight())
-	local screen = Px(UIParent, UIParent:GetRight())
-	local onRight = mainLeft and mainLeft < need and mainRight and screen and (mainRight + need <= screen)
-	-- the gap between tooltips: room for both coloured frames, so they sit side by side without overlapping
+	-- the item on the left, what you wear to its right (two of them - rings, trinkets - side by side). If that runs off
+	-- the right edge of the screen, the item's tooltip moves left so the whole row - frames and all - fits on screen.
+	local es = s1:GetEffectiveScale()
 	local G = 2
-	if db.rims ~= false then G = 2 + (2 * RIM + 2) * PhysPx() / math.max(0.01, s1:GetEffectiveScale()) end
-	-- (two of them - rings, trinkets: each is placed against the item's tooltip on its own, never one on the other -
-	-- the game chains them one way or the other as it likes, and two chained to each other is an error)
+	if db.rims ~= false then G = 2 + (2 * RIM + 2) * PhysPx() / math.max(0.01, es) end
+	local w1 = s1:GetWidth() * es
+	local w2 = two and (s2:GetWidth() * s2:GetEffectiveScale()) or 0
+	local need = G * es + w1 + (two and (w2 + G * es) or 0)
+	local margin = (RIM + 4) * PhysPx()
+	local mainLeft, mainRight, mainBottom = Px(main, main:GetLeft()), Px(main, main:GetRight()), Px(main, main:GetBottom())
+	local screen = Px(UIParent, UIParent:GetRight())
+	if mainLeft and mainRight and mainBottom and screen then
+		local over = mainRight + need + margin - screen
+		if over > 0 then
+			local newLeft = math.max(margin, mainLeft - over)
+			local ms = main:GetEffectiveScale()
+			main:ClearAllPoints()
+			main:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", newLeft / ms, mainBottom / ms)
+		end
+	end
+	-- (each is placed against the item's tooltip on its own, never one on the other - the game chains them one way or
+	-- the other as it likes, and two chained to each other is an error)
 	s1:ClearAllPoints()
 	if two then s2:ClearAllPoints() end
-	if onRight then
-		if two then
-			s2:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G, 0)
-			s1:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G + (w2 / s1:GetEffectiveScale()) + G, 0)
-		else
-			s1:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G, 0)
-		end
+	if two then
+		s2:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G, 0)
+		s1:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G + (w2 / es) + G, 0)
 	else
-		if two then
-			s2:SetPoint("BOTTOMRIGHT", main, "BOTTOMLEFT", -G, 0)
-			s1:SetPoint("BOTTOMRIGHT", main, "BOTTOMLEFT", -G - (w2 / s1:GetEffectiveScale()) - G, 0)
-		else
-			s1:SetPoint("BOTTOMRIGHT", main, "BOTTOMLEFT", -G, 0)
-		end
+		s1:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", G, 0)
 	end
 	-- (their size changed: the frames keep 2 screen pixels)
 	SizeRim(s1); if two then SizeRim(s2) end
@@ -588,9 +588,9 @@ function PT.ToggleOptions()
 		Check(16, -210, "What it's used for", "usedFor"); Check(170, -210, "Count on each character", "counts")
 		Check(16, -232, "Recipes: who knows / can learn", "recipeAlts"); Check(170, -232, "Item ID", "itemID")
 		Check(16, -254, "Your notes and ratings", "notesTips"); Check(170, -254, "Added in WoW Forever", "foreverTag")
-		Check(16, -276, "Compare: worn on the left, smaller, at the bottom", "compareRight")
+		Check(16, -276, "Compare: worn on the right, smaller, at the bottom", "compareRight")
 		Check(170, -276, "Compare only while Shift is held", "compareShift")
-		Check(16, -298, "Coloured frames: worn = class, item = quality", "rims")
+		Check(16, -298, "Coloured tooltip frames", "rims"); Check(170, -298, "Gathering: skill needed", "gather")
 		head(-330, "Character window")
 		Check(16, -348, "GearScore and item level", "charFrame"); Check(170, -348, "Players: their zone", "zone")
 		head(-380, "Where tooltips appear")

@@ -1,5 +1,12 @@
 Pint's Tips - Changelog
 
+v1.2.10
+- Herbs and mineral veins: hovering one says the skill it needs and yours - "Requires Herbalism 15 - you: 12" - in the
+  game's skill-up colours (red too low, orange sure, yellow likely, green now and then, grey never). A dead beast you
+  could skin says the same for Skinning. (Options: "Gathering".)
+- Comparing gear: the item is always on the left and what you're wearing on its right. Near the right edge of the
+  screen the item's tooltip moves left so the whole row, frames and all, stays on screen.
+
 v1.2.9
 - Item tooltips get a thick coloured frame: what you're wearing (the comparison tooltips) in your class's colour, and
   the item you're looking at in its quality's colour: grey, white, green, blue, purple
