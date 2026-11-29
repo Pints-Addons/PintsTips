@@ -64,18 +64,19 @@ Check = function(tt)
 	if done then return end
 	local db = PintsTipsDB
 	if db and db.gather == false then return end
+	-- only a world object's tooltip: name, then the profession it takes - never an item (a Dreamfoil herb in your bags
+	-- has the node's name too) or a creature
+	if tt.GetItem then local _, link = tt:GetItem(); if link then return end end
+	if tt.GetUnit then local _, u = tt:GetUnit(); if u then return end end
+	if tt:NumLines() > 4 then return end
 	local l1, l2 = _G.GameTooltipTextLeft1, _G.GameTooltipTextLeft2
 	local name = l1 and l1:GetText()
 	if not name or Secret(name) then return end
-	local need = NODES[name]
 	local what = l2 and l2:GetText()
-	if what and Secret(what) then what = nil end
+	if not what or Secret(what) then return end
 	local prof = (what == "Herbalism" or what == "Mining") and what
-	if not need and not prof then return end
-	if not prof then
-		-- (a node the game titles without the profession line)
-		prof = (name:find("Vein") or name:find("Deposit") or name:find("Chunk")) and "Mining" or "Herbalism"
-	end
+	if not prof then return end
+	local need = NODES[name]
 	done = true
 	if need then Add(tt, prof, need)
 	else
