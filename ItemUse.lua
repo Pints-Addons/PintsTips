@@ -351,6 +351,18 @@ function PT.ItemExtras(tt, link)
 		AddQuests(tt, id, detail)
 		AddClass(tt, id)
 		if any and not detail then tt:AddLine(GREY .. "Hold Shift for the recipes|r") end
+		-- nothing known: say so, for the kinds of item that could be anything (trade goods, reagents, odds and ends) -
+		-- gear, food, potions, bags and recipes explain themselves
+		if not hasUse and not U.recipe[id] then
+			local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+			local _, _, quality, _, _, _, _, _, _, _, sell, classID = GII(id)
+			if classID == 12 then Gap(); tt:AddLine(GOLD .. "Quest item|r " .. GREY .. "- for a quest you have, or had|r")
+			elseif classID == 7 or classID == 5 or classID == 15 or quality == 0 then
+				Gap()
+				if (sell or 0) > 0 then tt:AddLine(GREY .. "No known use - sell it to a vendor|r")
+				else tt:AddLine(GREY .. "No known use|r") end
+			end
+		end
 	end
 	if db.recipeAlts and U.recipe[id] then Gap(); AddRecipe(tt, id) end
 	if db.counts then

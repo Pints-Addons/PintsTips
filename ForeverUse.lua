@@ -1819,6 +1819,9 @@ for q, i in pairs({
 [9341]={"Tabard of the Argent Dawn",60,2},
 [9343]={"Tabard of the Argent Dawn",60,1},
 }) do U.qinfo[q] = i end
+-- quest items the Classic data misses (Wowhead's WoW Forever "Objective of", November 2026)
+U.qinfo[3381] = U.qinfo[3381] or { "A Meeting with the Master", 48, 0 }
+U.quest[10450] = U.quest[10450] or "3381,1"          -- Undamaged Hippogryph Feather
 local GONE = { [2358] = true, [6846] = true, [7401] = true, [7402] = true }
 for item, s in pairs(U.quest) do
 	local keep = {}

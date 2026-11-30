@@ -207,6 +207,7 @@ local function UnitTip(tt)
 		end
 		-- guild and rank: Blizzard puts the guild on line 2; recolour it and add the rank
 		local gname, grank = GetGuildInfo(unit)
+		gname, grank = Known(gname), Known(grank)          -- (WoW Forever can hide another player's guild in a battleground)
 		if gname and db.guild then
 			local left2 = _G[tt:GetName() .. "TextLeft2"]
 			if left2 and left2:GetText() and left2:GetText():find(gname, 1, true) then
@@ -228,6 +229,34 @@ local function UnitTip(tt)
 				tt:AddDoubleLine("Talents:", ("|cffffffff%s|r (%d/%d/%d)"):format(tal[best][1] or "?", tal[1][2] or 0, tal[2][2] or 0, tal[3][2] or 0), 1, 0.82, 0, 1, 1, 1)
 			elseif c and c.grid and c.grid.summary then
 				tt:AddDoubleLine("Talents:", "|cffffffff" .. c.grid.summary .. "|r", 1, 0.82, 0, 1, 1, 1)
+			end
+		end
+		-- PvP rank: "Blood Guard (Rank 8)" - from the game when it says, else from the title in front of their name
+		if db.pvpRank ~= false then
+			local rname, rnum
+			local okR, r = pcall(function() return UnitPVPRank and UnitPVPRank(unit) end)
+			if okR and Known(r) and r and r >= 5 and GetPVPRankInfo then
+				local okI, n, num = pcall(GetPVPRankInfo, r, unit)
+				if okI and Known(n) and n and n ~= "" then rname, rnum = n, Known(num) or (r - 4) end
+			end
+			if not rname and UnitPVPName then
+				local full, short = Known(UnitPVPName(unit)), Known(UnitName(unit))
+				if full and short and full ~= short then
+					local t = full:gsub("%s*" .. short:gsub("%p", "%%%0") .. "%s*$", "")
+					if t ~= "" and t ~= full then rname = t end
+				end
+			end
+			if rname then
+				if not rnum then
+					local RANKS = { "Private|Scout", "Corporal|Grunt", "Sergeant", "Master Sergeant|Senior Sergeant", "Sergeant Major|First Sergeant",
+						"Knight|Stone Guard", "Knight%-Lieutenant|Blood Guard", "Knight%-Captain|Legionnaire", "Knight%-Champion|Centurion",
+						"Lieutenant Commander|Champion", "Commander|Lieutenant General", "Marshal|General", "Field Marshal|Warlord", "Grand Marshal|High Warlord" }
+					for i = #RANKS, 1, -1 do
+						for alt in RANKS[i]:gmatch("[^|]+") do if rname:find("^" .. alt .. "$") then rnum = i; break end end
+						if rnum then break end
+					end
+				end
+				tt:AddDoubleLine("PvP rank:", "|cffffffff" .. rname .. "|r" .. (rnum and (" |cffa0a0a0(Rank " .. rnum .. ")|r") or ""), 1, 0.82, 0, 1, 1, 1)
 			end
 		end
 		-- GearScore and item level
