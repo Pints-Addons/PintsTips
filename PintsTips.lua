@@ -658,6 +658,13 @@ SlashCmdList.PINTSTIPS = function(msg)
 	elseif msg == "off-tacotip" then PT.TacoOff()
 	elseif msg == "minimap" then if PT.ToggleMinimap then PT.ToggleMinimap() end
 	elseif msg == "notes" then if PT.ToggleNoteList then PT.ToggleNoteList() end
+	elseif msg == "cleanup" then if PT.Cleanup then PT.Cleanup() end
+	elseif msg == "cleanup off" or msg == "cleanup on" then
+		db.cleanupOnLogin = (msg == "cleanup on")
+		print("|cffd4a017Pint's|r Tips: bag cleanup at login " .. (db.cleanupOnLogin and "on." or "off - /tips cleanup still opens it."))
+	elseif msg == "cleanup reset" then
+		if PintsTipsDB.cleanupIgnore then PintsTipsDB.cleanupIgnore[(UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")] = nil end
+		print("|cffd4a017Pint's|r Tips: \"Never ask\" items forgotten for this character.")
 	elseif msg:match("^note") then if PT.NoteCmd then PT.NoteCmd(raw:match("^%s*[Nn][Oo][Tt][Ee]%s*(.*)$")) end
 	else PT.ToggleOptions() end
 end

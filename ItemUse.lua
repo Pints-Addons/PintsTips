@@ -156,6 +156,81 @@ local function AddProfessions(tt, id, detail)
 	return true
 end
 
+-- Quest items left in your bags: can this one go? It's needed while any quest that uses it (or that it starts) is in your
+-- log or not done yet; once they're all handed in it's safe to delete. Returns true when it said something.
+local function QuestSlot(id)
+	if not (C_Container and C_Container.GetContainerItemQuestInfo) then return end
+	for bag = 0, 4 do
+		for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+			if C_Container.GetContainerItemID(bag, slot) == id then
+				local ok, info = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+				if ok and info then return info end
+			end
+		end
+	end
+end
+-- what's to be said about a quest or lore item: kind ("keep", "starts", "safe", "lore", "unknown") and the reason, or nil
+-- when it isn't one
+local function Verdict(id)
+	local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	local _, _, _, _, _, _, _, _, _, _, _, classID, _, bindType = GII(id)
+	local qi = QuestSlot(id)
+	-- a book, letter or note you can read ("<Right Click to Read>")
+	local readable = false
+	local want = ITEM_READABLE or "<Right Click to Read>"
+	if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+		local d = C_TooltipInfo.GetItemByID(id)
+		for _, l in ipairs(d and d.lines or {}) do
+			local t = l.leftText
+			if t and not (issecretvalue and issecretvalue(t)) and t == want then readable = true; break end
+		end
+	end
+	local isQuestItem = classID == 12 or bindType == 4 or (qi and (qi.isQuestItem or qi.questID))
+	if not isQuestItem and not readable then return nil end
+	local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted
+	local inLog = C_QuestLog and C_QuestLog.IsOnQuest or function(q) return GetQuestLogIndexByID and GetQuestLogIndexByID(q) and GetQuestLogIndexByID(q) > 0 end
+	local mine = UnitFactionGroup("player") == "Horde" and 1 or 2
+	local open, todo, known, last = nil, nil, 0, nil
+	local function Check(q, title)
+		known = known + 1; last = title
+		local okL, l = pcall(inLog, q)
+		if okL and l then open = open or title; return end
+		local okD, d = pcall(done, q)
+		if not (okD and d) then todo = todo or title end
+	end
+	Split(U.quest[id], function(t)
+		local q = U.qinfo[t[1]]
+		if q and (q[3] == 0 or q[3] == mine) then Check(t[1], q[1]) end
+	end)
+	-- (an item that starts a quest)
+	if qi and qi.questID and not qi.isActive then
+		local okD, d = pcall(done, qi.questID)
+		if not (okD and d) then return "starts", "starts a quest you haven't taken" end
+		known = known + 1
+		last = last or (C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qi.questID))
+	elseif qi and qi.isActive and qi.questID then
+		open = open or ((C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qi.questID)) or "a quest in your log")
+		known = known + 1
+	end
+	if open then return "keep", "still needed for " .. open end
+	if todo then return "keep", "for " .. todo .. " (not done yet)" end
+	if known > 0 then return "safe", (last and ("its quest is done (" .. last .. ")") or "its quest is done") end
+	if readable then return "lore", "lore only - no quest uses it" end
+	return "unknown", "for a quest you have, or had"
+end
+PT.DeleteVerdict = Verdict
+local function DeleteAdvice(tt, id, Gap)
+	local kind, why = Verdict(id)
+	if not kind then return false end
+	Gap()
+	if kind == "starts" then tt:AddLine(GOLD .. "Starts a quest|r " .. WHITE .. "- keep it until you've taken it|r")
+	elseif kind == "keep" then tt:AddLine(GOLD .. "Quest item|r " .. WHITE .. "- keep, " .. why .. "|r")
+	elseif kind == "safe" then tt:AddLine("|cff40ff40Safe to delete|r " .. GREY .. "- " .. why .. "|r")
+	elseif kind == "lore" then tt:AddLine("|cff40ff40Lore only|r " .. GREY .. "- no quest uses it; read it, then it's safe to delete|r")
+	else tt:AddLine(GOLD .. "Quest item|r " .. GREY .. "- " .. why .. "|r") end
+	return true
+end
+
 local function AddQuests(tt, id, detail)
 	local mine = UnitFactionGroup("player") == "Horde" and 1 or 2
 	local list, seen = {}, {}
@@ -353,11 +428,11 @@ function PT.ItemExtras(tt, link)
 		if any and not detail then tt:AddLine(GREY .. "Hold Shift for the recipes|r") end
 		-- nothing known: say so, for the kinds of item that could be anything (trade goods, reagents, odds and ends) -
 		-- gear, food, potions, bags and recipes explain themselves
-		if not hasUse and not U.recipe[id] then
+		local said = DeleteAdvice(tt, id, Gap)
+		if not said and not hasUse and not U.recipe[id] then
 			local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 			local _, _, quality, _, _, _, _, _, _, _, sell, classID = GII(id)
-			if classID == 12 then Gap(); tt:AddLine(GOLD .. "Quest item|r " .. GREY .. "- for a quest you have, or had|r")
-			elseif classID == 7 or classID == 5 or classID == 15 or quality == 0 then
+			if classID == 7 or classID == 5 or classID == 15 or quality == 0 then
 				Gap()
 				if (sell or 0) > 0 then tt:AddLine(GREY .. "No known use - sell it to a vendor|r")
 				else tt:AddLine(GREY .. "No known use|r") end

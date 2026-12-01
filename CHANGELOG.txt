@@ -1,5 +1,14 @@
 Pint's Tips - Changelog
 
+v1.2.13
+- Quest items: whether you can throw it away - "Safe to delete - its quest is done" once every quest that uses it is
+  handed in, otherwise "keep, still needed for ..." / "keep, for ... (not done yet)", and "Starts a quest" for ones
+  that start one you haven't taken.
+- Books, letters and notes no quest uses say "Lore only - read it, then it's safe to delete".
+- Bag cleanup: a few seconds after you log in, a list of the quest leftovers and lore items nothing needs any more, with
+  why - Destroy, Keep (asked again next login) or Never ask (that item, this character). /tips cleanup opens it,
+  /tips cleanup off|on for the login popup, /tips cleanup reset forgets the Never ask items.
+
 v1.2.12
 - Player tooltips: their PvP rank, "PvP rank: Blood Guard (Rank 8)" - from the game when it says, otherwise from the
   title in front of their name.
