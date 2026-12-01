@@ -212,11 +212,40 @@ local function Verdict(id)
 		open = open or ((C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qi.questID)) or "a quest in your log")
 		known = known + 1
 	end
+	-- not in the lists (a WoW Forever item, say): your quest log - a quest's usable item, or an objective naming it
+	if not open and known == 0 then
+		local name = GII(id)
+		local nLog = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries()) or (GetNumQuestLogEntries and GetNumQuestLogEntries()) or 0
+		for i = 1, nLog do
+			local title, qid, header
+			if C_QuestLog and C_QuestLog.GetInfo then
+				local info = C_QuestLog.GetInfo(i)
+				if info then title, qid, header = info.title, info.questID, info.isHeader end
+			elseif GetQuestLogTitle then
+				local t, _, _, h, _, _, _, q = GetQuestLogTitle(i)
+				title, qid, header = t, q, h
+			end
+			if title and not header then
+				local hit = false
+				if GetQuestLogSpecialItemInfo then
+					local ok, link = pcall(GetQuestLogSpecialItemInfo, i)
+					if ok and type(link) == "string" and tonumber(link:match("item:(%d+)")) == id then hit = true end
+				end
+				if not hit and name and qid and C_QuestLog and C_QuestLog.GetQuestObjectives then
+					local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
+					for _, o in ipairs(ok and objs or {}) do
+						if type(o.text) == "string" and not (issecretvalue and issecretvalue(o.text)) and o.text:find(name, 1, true) then hit = true end
+					end
+				end
+				if hit then open = title; break end
+			end
+		end
+	end
 	if open then return "keep", "still needed for " .. open end
 	if todo then return "keep", "for " .. todo .. " (not done yet)" end
 	if known > 0 then return "safe", (last and ("its quest is done (" .. last .. ")") or "its quest is done") end
 	if readable then return "lore", "lore only - no quest uses it" end
-	return "unknown", "for a quest you have, or had"
+	return "unknown", "no quest in your log uses it - most likely one you've handed in"
 end
 PT.DeleteVerdict = Verdict
 local function DeleteAdvice(tt, id, Gap)

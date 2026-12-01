@@ -490,6 +490,10 @@ function PT.TalentPeek(tt, unit)
 	local db = PT.db
 	if not db or db.talentPeek == false or tt ~= GameTooltip then return Hide() end
 	if InCombatLockdown() then return Hide() end   -- (never in a fight: Shift is busy there)
+	-- (nor while anyone in your group is fighting, nor over Pint's Heals' bars - Shift-click casts there)
+	if _G.PintsHeals and PintsHeals.InFight and PintsHeals.InFight() then return Hide() end
+	local own = tt.GetOwner and tt:GetOwner()
+	if own and own.GetName and (own:GetName() or ""):find("^PintsHeals") then return Hide() end
 	if not IsShiftKeyDown() or not unit or not UnitIsPlayer(unit) then return Hide() end
 	local name, cls = UnitName(unit), select(2, UnitClass(unit))
 	name, cls = PT.Known(name), PT.Known(cls)

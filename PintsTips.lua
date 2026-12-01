@@ -553,24 +553,53 @@ function PT.UpdateChar()
 	PT.ApplyCompare()
 	if not db or not CharacterModelFrame and not PaperDollFrame then return end
 	local parent = PaperDollFrame or CharacterFrame
-	charText = CharLine(parent, charText)
-	charText:ClearAllPoints()
-	charText:SetPoint("BOTTOMLEFT", CharacterModelFrame or parent, "BOTTOMLEFT", 6, 22)
-	if not db.charFrame then charText:Hide(); return end
-	local gs, il = Score("player")
+	-- either side of the weapon row: GearScore to the left of the main hand, item level to the right of the last slot
+	-- (in two lines each, label over number). Without those slots: the old spot, bottom-left of the model.
+	PT.PlaceScores(parent, "Character", "player", "char")
+end
+-- left: GearScore beside <prefix>MainHandSlot; right: iLvl beside <prefix>RangedSlot (or the off hand)
+local scoreText = {}
+function PT.PlaceScores(parent, prefix, unit, key)
+	local st = scoreText[key] or {}
+	scoreText[key] = st
+	local main = _G[prefix .. "MainHandSlot"]
+	local last = _G[prefix .. "RangedSlot"] or _G[prefix .. "SecondaryHandSlot"]
+	if not st.gs and main and last then
+		-- (on the weapon slots themselves, so they're drawn above the 3D model - text on the window itself sat behind it)
+		-- each in a small dark box with a gold edge, outlined text, so it reads over the model and the floor
+		local function Box(slot)
+			local f = CreateFrame("Frame", nil, slot, "BackdropTemplate")
+			f:SetSize(68, 34); f:SetFrameLevel(slot:GetFrameLevel() + 5)
+			f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+			f:SetBackdropColor(0, 0, 0, 0.75); f:SetBackdropBorderColor(0.8, 0.65, 0.2, 0.9)
+			local fs = f:CreateFontString(nil, "OVERLAY")
+			local font = (GameFontNormal and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
+			fs:SetFont(font, 11, "OUTLINE"); fs:SetPoint("CENTER", 0, 0); fs:SetJustifyH("CENTER"); fs:SetSpacing(2)
+			fs.box = f
+			fs.Show2, fs.Hide2 = function() f:Show() end, function() f:Hide() end
+			return fs
+		end
+		st.gs, st.il = Box(main), Box(last)
+	end
+	if not st.gs then return end
+	if not (db.charFrame and main and last) then st.gs.box:Hide(); st.il.box:Hide(); return end
+	st.gs.box:ClearAllPoints(); st.gs.box:SetPoint("RIGHT", main, "LEFT", -5, 0)
+	st.il.box:ClearAllPoints(); st.il.box:SetPoint("LEFT", last, "RIGHT", 5, 0)
+	local gs, il = Score(unit)
 	if gs > 0 then
 		local r, g, b = Quality(gs)
-		charText:SetText("GearScore " .. Hex(r, g, b) .. gs .. "|r\n|cffffd100iLvl|r |cffffffff" .. il .. "|r")
-	else charText:SetText("") end
-	charText:Show()
+		st.gs:SetText("|cffffd100GearScore|r\n" .. Hex(r, g, b) .. gs .. "|r")
+		st.il:SetText("|cffffd100iLvl|r\n|cffffffff" .. il .. "|r")
+	else
+		-- (not worked out yet - item data still loading: a moment later it fills in)
+		st.gs:SetText("|cffffd100GearScore|r\n|cff888888...|r"); st.il:SetText("|cffffd100iLvl|r\n|cff888888...|r")
+		if not st.retry then st.retry = true; C_Timer.After(1, function() st.retry = nil; if parent:IsVisible() then PT.PlaceScores(parent, prefix, unit, key) end end) end
+	end
+	st.gs.box:Show(); st.il.box:Show()
 end
 local function UpdateInspect(guid)
 	if not (db and db.charFrame and InspectPaperDollFrame) then return end
-	inspText = CharLine(InspectPaperDollFrame, inspText)
-	inspText:ClearAllPoints()
-	inspText:SetPoint("BOTTOMLEFT", InspectModelFrame or InspectPaperDollFrame, "BOTTOMLEFT", 6, 22)
-	local gs, il = Score(guid)
-	if gs > 0 then local r, g, b = Quality(gs); inspText:SetText("GearScore " .. Hex(r, g, b) .. gs .. "|r\n|cffffd100iLvl|r |cffffffff" .. il .. "|r") else inspText:SetText("") end
+	PT.PlaceScores(InspectPaperDollFrame, "Inspect", guid, "insp")
 end
 
 ---------------------------------------------------------------- options

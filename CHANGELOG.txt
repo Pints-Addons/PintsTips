@@ -1,5 +1,12 @@
 Pint's Tips - Changelog
 
+v1.2.14
+- Character and inspect windows: your GearScore sits to the left of the weapon row and your average item level to the
+  right of it (they were at the bottom-left of the model, where WoW Forever's character window had no room for them).
+- Talents on Shift: never over Pint's Heals' bars (Shift-click casts there), nor while anyone in your group is in a fight.
+- Quest items the lists don't know (new WoW Forever ones): your quest log is checked - an item a quest gives you to use, or
+  one an objective names, says "still needed for <quest>"; otherwise it says no quest in your log uses it.
+
 v1.2.13
 - Quest items: whether you can throw it away - "Safe to delete - its quest is done" once every quest that uses it is
   handed in, otherwise "keep, still needed for ..." / "keep, for ... (not done yet)", and "Starts a quest" for ones
