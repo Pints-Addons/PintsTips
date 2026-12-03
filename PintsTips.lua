@@ -529,7 +529,7 @@ local function HookTooltips()
 		local x, y = GetCursorPosition()
 		local sc = tt:GetEffectiveScale()
 		tt:ClearAllPoints()
-		tt:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc + 4, y / sc - 4)
+		tt:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc + 22, y / sc)
 	end
 	GameTooltip:HookScript("OnUpdate", function(tt) if tt.ptCursor then PT.FollowCursor(tt) end end)
 	GameTooltip:HookScript("OnHide", function(tt) tt.ptCursor = nil end)
