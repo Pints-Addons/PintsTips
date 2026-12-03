@@ -1,5 +1,23 @@
 Pint's Tips - Changelog
 
+v1.2.15
+- Mobs that drop an item that starts a quest: every time you loot one, the mob is remembered (for all your characters),
+  and its tooltip says "Can drop: <item> - starts <quest>" until that quest is done. /tips starters lists them.
+  Known ahead of time too: 391 mobs and the 178 quest-starting items they drop, with drop chances, from Wowhead's WoW
+  Forever item pages - so you see it before you've ever looted one.
+- Mobs' special drops: a mob's tooltip lists the recipes and the special gear it can drop, with drop chances - 645 mobs and
+  1,964 items from the CMaNGOS Classic loot tables (recipes that drop from 25 kinds of mob or fewer; blue and purple gear
+  from 12 or fewer, and greens only rare or elite mobs drop - world drops are left out). On WoW Forever, Pint's Recipe
+  Sources' Forever recipe drops are added when it's installed. A few of each, best first - hold Shift for the whole list.
+  Recipes you already know are greyed. /tips drops turns it off or on.
+- Tooltips "At the cursor": the tooltip's top-left corner sits at the cursor and follows it (it used to sit above
+  the cursor).
+- Recipe tooltips: a character that already knows the recipe is listed under "Known by", never under "Could learn
+  now" - even when its profession window hasn't been opened since. Each character's known recipes are noted at login
+  and whenever it learns one, and a recipe whose tooltip says "Already known" is remembered for that character.
+- Character window: the item level box sits past a hunter's ammo slot instead of over it, and both boxes sit a
+  little lower, clear of the wrist and second trinket slots.
+
 v1.2.14
 - Character and inspect windows: your GearScore sits to the left of the weapon row and your average item level to the
   right of it (they were at the bottom-left of the model, where WoW Forever's character window had no room for them).

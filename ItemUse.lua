@@ -318,8 +318,47 @@ end
 -- falling back to the items they can make.
 local BOOK = { Mining = "Smelting" }
 local bookIDs = {}            -- [charName] = { [prof] = { ids = {}, names = {} }, seen = time }
+-- recipes each character is known to know, noted by Pint's Tips itself (so a recipe book that was never opened, or
+-- opened before the recipe was learned, can't make a character look like it still needs one): its spellbook checked at
+-- login and when it learns something, and any recipe whose tooltip says "Already known" while you're on it
+local function KnownSet(name, make)
+	local db = PintsTipsDB
+	if not db then return nil end
+	if make then db.knownRecipes = db.knownRecipes or {} end
+	local r = db.knownRecipes and RealmNow()
+	if not r then return nil end
+	if make then db.knownRecipes[r] = db.knownRecipes[r] or {}; db.knownRecipes[r][name] = db.knownRecipes[r][name] or {} end
+	return db.knownRecipes[r] and db.knownRecipes[r][name]
+end
+local function NoteKnown(spellID) local t = KnownSet(ME, true); if t and spellID then t[spellID] = true end end
+local function ScanKnown()
+	if not IsPlayerSpell then return end
+	local t = KnownSet(ME, true)
+	if not t then return end
+	for _, rr in pairs(U.recipe) do
+		local ok, k = pcall(IsPlayerSpell, rr[1])
+		if ok and k then t[rr[1]] = true end
+	end
+	local D = RecipeSourcesData
+	for id in pairs(D and D.recipes or {}) do
+		local ok, k = pcall(IsPlayerSpell, id)
+		if ok and k then t[id] = true end
+	end
+end
+do
+	local f = CreateFrame("Frame")
+	for _, e in ipairs({ "PLAYER_LOGIN", "LEARNED_SPELL_IN_TAB", "NEW_RECIPE_LEARNED", "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do pcall(f.RegisterEvent, f, e) end
+	local pend
+	f:SetScript("OnEvent", function(_, e)
+		if pend then return end
+		pend = true
+		C_Timer.After(e == "PLAYER_LOGIN" and 8 or 1, function() pend = nil; pcall(ScanKnown) end)
+	end)
+end
 local function KnowsSpell(name, rec, pname, spellID, created)
 	if name == ME and IsPlayerSpell and IsPlayerSpell(spellID) then return true end
+	local ks = KnownSet(name)
+	if ks and ks[spellID] then return true end
 	local b = rec.recipes and rec.recipes[BOOK[pname] or pname]
 	if b and b.list then
 		local cache = bookIDs[name] and bookIDs[name][pname]
@@ -405,6 +444,14 @@ end
 local function AddRecipe(tt, id)
 	local r = U.recipe[id]
 	if not r then return false end
+	-- (the game's own tooltip says "Already known": this character knows it - remembered for the others' tooltips)
+	if ITEM_SPELL_KNOWN and tt.GetName and tt:GetName() then
+		for i = 1, tt:NumLines() do
+			local fs = _G[tt:GetName() .. "TextLeft" .. i]
+			local txt = fs and fs:GetText()
+			if txt and not (issecretvalue and issecretvalue(txt)) and txt == ITEM_SPELL_KNOWN then NoteKnown(r[1]); break end
+		end
+	end
 	local shown = AddRecipeFor(tt, r[1], r[2], r[3], r[4])
 	AddReagents(tt, r[1])
 	return shown

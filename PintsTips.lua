@@ -210,7 +210,8 @@ local function UnitTip(tt)
 		gname, grank = Known(gname), Known(grank)          -- (WoW Forever can hide another player's guild in a battleground)
 		if gname and db.guild then
 			local left2 = _G[tt:GetName() .. "TextLeft2"]
-			if left2 and left2:GetText() and left2:GetText():find(gname, 1, true) then
+			local lt = left2 and left2:GetText()
+			if lt and not (issecretvalue and issecretvalue(lt)) and lt:find(gname, 1, true) then
 				local mine = IsInGuild() and GetGuildInfo("player") == gname
 				left2:SetText((mine and "|cff40ff40" or "|cff60c0ff") .. "<" .. gname .. ">|r |cffa0a0a0" .. (grank or "") .. "|r")
 			end
@@ -524,10 +525,22 @@ local function HookTooltips()
 		for _, t in ipairs({ GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }) do if t then t:HookScript("OnTooltipSetItem", ItemTip) end end
 	end
 	-- where the tooltip appears
+	function PT.FollowCursor(tt)
+		local x, y = GetCursorPosition()
+		local sc = tt:GetEffectiveScale()
+		tt:ClearAllPoints()
+		tt:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc + 4, y / sc - 4)
+	end
+	GameTooltip:HookScript("OnUpdate", function(tt) if tt.ptCursor then PT.FollowCursor(tt) end end)
+	GameTooltip:HookScript("OnHide", function(tt) tt.ptCursor = nil end)
 	hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tt, parent)
 		if not db or tt ~= GameTooltip then return end
 		if db.anchor == "cursor" then
-			tt:SetOwner(parent, "ANCHOR_CURSOR")
+			-- (the tooltip's top-left corner at the cursor, following it - the game's own cursor anchor put the tooltip
+			-- above the cursor instead)
+			tt:SetOwner(parent, "ANCHOR_NONE")
+			tt.ptCursor = true
+			PT.FollowCursor(tt)
 		elseif db.anchor == "fixed" then
 			tt:ClearAllPoints()
 			tt:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", db.ax, db.ay)
@@ -583,8 +596,12 @@ function PT.PlaceScores(parent, prefix, unit, key)
 	end
 	if not st.gs then return end
 	if not (db.charFrame and main and last) then st.gs.box:Hide(); st.il.box:Hide(); return end
-	st.gs.box:ClearAllPoints(); st.gs.box:SetPoint("RIGHT", main, "LEFT", -5, 0)
-	st.il.box:ClearAllPoints(); st.il.box:SetPoint("LEFT", last, "RIGHT", 5, 0)
+	st.gs.box:ClearAllPoints(); st.gs.box:SetPoint("RIGHT", main, "LEFT", -5, -6)
+	-- (a hunter's ammo slot sits right of the ranged slot: the box goes past it)
+	-- (both boxes 6 lower than the weapon row's middle: level with it they clipped the wrist and second trinket slots)
+	local ammo = _G[prefix .. "AmmoSlot"]
+	local after = (ammo and ammo:IsShown() and ammo:GetRight() and last:GetRight() and ammo:GetRight() > last:GetRight()) and ammo or last
+	st.il.box:ClearAllPoints(); st.il.box:SetPoint("LEFT", after, "RIGHT", 5, -6)
 	local gs, il = Score(unit)
 	if gs > 0 then
 		local r, g, b = Quality(gs)
@@ -687,6 +704,8 @@ SlashCmdList.PINTSTIPS = function(msg)
 	elseif msg == "off-tacotip" then PT.TacoOff()
 	elseif msg == "minimap" then if PT.ToggleMinimap then PT.ToggleMinimap() end
 	elseif msg == "notes" then if PT.ToggleNoteList then PT.ToggleNoteList() end
+	elseif msg == "starters" then if PT.ListStarters then PT.ListStarters() end
+	elseif msg == "drops" then if PT.ToggleMobDrops then PT.ToggleMobDrops() end
 	elseif msg == "cleanup" then if PT.Cleanup then PT.Cleanup() end
 	elseif msg == "cleanup off" or msg == "cleanup on" then
 		db.cleanupOnLogin = (msg == "cleanup on")
