@@ -97,15 +97,27 @@ local function LinksFor(guid)
 		return l, select(2, UnitClass("player"))
 	end
 	local c = cache[guid]
-	if c then return c.links, c.class end
+	if c then return c.links, c.class, c.missing end
+end
+-- read someone's worn gear: links, and how many slots have an item whose link the game hasn't handed over yet
+-- (right after an inspect it can give some links and not others - a GearScore of 100-odd for a geared 60)
+local function ReadGear(unit, into)
+	local links, missing = into or {}, 0
+	for s = 1, 19 do
+		local l = GetInventoryItemLink(unit, s)
+		if l then links[s] = l
+		elseif s ~= 4 and s ~= 19 and GetInventoryItemID and GetInventoryItemID(unit, s) then missing = missing + 1 end
+	end
+	return links, missing
 end
 -- GearScore and average item level for a unit or GUID, or 0, 0 while unknown
 local function Score(unitOrGuid)
 	local guid = unitOrGuid
 	if type(unitOrGuid) == "string" and not unitOrGuid:find("^Player%-") then guid = SafeGUID(unitOrGuid) end
 	if not guid then return 0, 0 end
-	local links, class = LinksFor(guid)
+	local links, class, missing = LinksFor(guid)
 	if not links then return 0, 0 end
+	if missing and missing > 0 then return 0, 0, false end      -- (part of their gear still unread: "reading...")
 	local total, count, levels, ready = 0, 0, 0, true
 	local titan = 1
 	local mh, oh = links[16], links[17]
@@ -168,7 +180,7 @@ local function TryInspect(unit)
 	local guid = SafeGUID(unit)
 	if not guid then return end
 	local c = cache[guid]
-	if c and time() - c.t < 120 and c.links and next(c.links) and (c.grid or c.gridTried or not db.talentPeek) then return end   -- fresh and complete: no need
+	if c and time() - c.t < 120 and c.links and next(c.links) and not (c.missing and c.missing > 0) and (c.grid or c.gridTried or not db.talentPeek) then return end   -- fresh and complete: no need
 	if inspecting and GetTime() - inspecting.at < 2 then return end
 	inspecting = { guid = guid, unit = unit, at = GetTime() }
 	-- reading someone's gear for the tooltip is a quiet background request: if they've just stepped out of range,
@@ -533,6 +545,17 @@ local function HookTooltips()
 	end
 	GameTooltip:HookScript("OnUpdate", function(tt) if tt.ptCursor then PT.FollowCursor(tt) end end)
 	GameTooltip:HookScript("OnHide", function(tt) tt.ptCursor = nil end)
+	-- moving off a mob or player in the world: the game lets its tooltip linger, then fades it slowly. Ours goes after a
+	-- quarter of a second instead (unless the tooltip has been filled with something else by then).
+	local fadeN = 0
+	hooksecurefunc(GameTooltip, "FadeOut", function(tt)
+		fadeN = fadeN + 1
+		local n = fadeN
+		C_Timer.After(0.25, function()
+			if n == fadeN and tt:IsShown() then tt:Hide() end
+		end)
+	end)
+	pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function() fadeN = fadeN + 1 end)
 	hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tt, parent)
 		if not db or tt ~= GameTooltip then return end
 		if db.anchor == "cursor" then
@@ -783,9 +806,8 @@ ev:SetScript("OnEvent", function(_, e, a1)
 			for _, u in ipairs({ "mouseover", "target", "focus" }) do if SameGUID(u, guid) then unit = u end end
 		end
 		if unit and SameGUID(unit, guid) then
-			local links = {}
-			for s = 1, 19 do links[s] = GetInventoryItemLink(unit, s) end
-			cache[guid] = { t = time(), links = links, talents = InspectTalents(), grid = PT.ReadGrid and PT.ReadGrid(true, unit), class = select(2, UnitClass(unit)) }
+			local links, missing = ReadGear(unit)
+			cache[guid] = { t = time(), links = links, missing = missing, talents = InspectTalents(), grid = PT.ReadGrid and PT.ReadGrid(true, unit), class = select(2, UnitClass(unit)) }
 			-- the gear links sometimes come in a moment after INSPECT_READY: read them again shortly
 			local u = unit
 			for _, delay in ipairs({ 0.5, 1.5 }) do
@@ -793,7 +815,10 @@ ev:SetScript("OnEvent", function(_, e, a1)
 					local cc = cache[guid]
 					if not cc or not SameGUID(u, guid) then return end
 					local more = false
-					for s = 1, 19 do local l = GetInventoryItemLink(u, s); if l and l ~= cc.links[s] then cc.links[s] = l; more = true end end
+					local before = cc.missing
+					local _, miss = ReadGear(u, cc.links)
+					cc.missing = miss
+					if miss ~= before then more = true end
 					-- talents can come in late too
 					if not cc.talents then cc.talents = InspectTalents(); more = more or cc.talents ~= nil end
 					if not cc.grid and PT.ReadGrid then cc.grid = PT.ReadGrid(true, u); more = more or cc.grid ~= nil end
