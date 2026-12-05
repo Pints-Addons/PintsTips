@@ -395,8 +395,8 @@ local function AddRecipeFor(tt, spellID, skill, learn, created)
 		tt:AddLine(GREY .. pname .. " " .. learn .. " - none of your characters have " .. pname .. ".|r", 1, 1, 1, true)
 		return true
 	end
-	if #known > 0 then tt:AddLine(GOLD .. "Known by:|r " .. table.concat(known, ", "), 1, 1, 1, true) end
-	if #can > 0 then tt:AddLine("|cff40ff40Could learn now:|r " .. table.concat(can, ", "), 1, 1, 1, true) end
+	if #known > 0 then tt:AddLine(GOLD .. "Already knows:|r " .. table.concat(known, ", "), 1, 1, 1, true) end
+	if #can > 0 then tt:AddLine("|cff40ff40Could learn:|r " .. table.concat(can, ", "), 1, 1, 1, true) end
 	if #later > 0 then tt:AddLine("|cffff8040Learnable at " .. pname .. " " .. learn .. ":|r " .. table.concat(later, ", "), 1, 1, 1, true) end
 	return true
 end

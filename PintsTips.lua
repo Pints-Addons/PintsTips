@@ -111,6 +111,7 @@ local function ReadGear(unit, into)
 	return links, missing
 end
 -- GearScore and average item level for a unit or GUID, or 0, 0 while unknown
+local loadTries = {}
 local function Score(unitOrGuid)
 	local guid = unitOrGuid
 	if type(unitOrGuid) == "string" and not unitOrGuid:find("^Player%-") then guid = SafeGUID(unitOrGuid) end
@@ -126,7 +127,10 @@ local function Score(unitOrGuid)
 		local link = links[s]
 		if link and s ~= 4 then
 			if not GetItemInfo(link) then
-				ready = false
+				-- (still loading: wait for it - but an item the game never hands the details of, after a few tries, is
+				-- left out rather than holding the score at "..." for good)
+				loadTries[link] = (loadTries[link] or 0) + 1
+				if loadTries[link] <= 4 then ready = false end
 				local id = tonumber(link:match("item:(%d+)"))
 				if id and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
 			else
@@ -158,6 +162,21 @@ if not _G.TT_GS then
 	}
 end
 PT.Score, PT.Quality, PT.ItemScore = Score, Quality, ItemScore
+-- /tips gsdebug: what the GearScore sees for you, slot by slot
+function PT.GSDebug()
+	local g = SafeGUID("player")
+	print("|cffd4a017Pint's|r Tips: GearScore check - your GUID " .. (g and "readable" or "HIDDEN"))
+	for s = 1, 19 do
+		local l = GetInventoryItemLink("player", s)
+		if l then
+			local n, _, q, lv, _, _, _, _, loc = GetItemInfo(l)
+			local sc = ItemScore(l)
+			print(("  %d: %s  q=%s lv=%s %s score=%s"):format(s, l, tostring(q), tostring(lv), tostring(loc), tostring(sc)))
+		end
+	end
+	local a, b, c = Score("player")
+	print("  total: " .. tostring(a) .. "  iLvl " .. tostring(b) .. "  done " .. tostring(c))
+end
 PT.cache, PT.SafeGUID, PT.Known, PT.Secret = cache, SafeGUID, Known, Secret
 
 local function InspectTalents()
@@ -729,6 +748,11 @@ SlashCmdList.PINTSTIPS = function(msg)
 	elseif msg == "notes" then if PT.ToggleNoteList then PT.ToggleNoteList() end
 	elseif msg == "starters" then if PT.ListStarters then PT.ListStarters() end
 	elseif msg == "drops" then if PT.ToggleMobDrops then PT.ToggleMobDrops() end
+	elseif msg == "petlevel" then if PT.TogglePetLevel then PT.TogglePetLevel() end
+	elseif msg == "pet" then if PT.TogglePetWindow then PT.TogglePetWindow() end
+	elseif msg == "petbutton" then if PT.TogglePetButton then PT.TogglePetButton() end
+	elseif msg == "petdebug" then if PT.PetDebug then PT.PetDebug() end
+	elseif msg == "gsdebug" then PT.GSDebug()
 	elseif msg == "cleanup" then if PT.Cleanup then PT.Cleanup() end
 	elseif msg == "cleanup off" or msg == "cleanup on" then
 		db.cleanupOnLogin = (msg == "cleanup on")

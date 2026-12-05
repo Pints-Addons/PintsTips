@@ -1,5 +1,19 @@
 Pint's Tips - Changelog
 
+v1.2.17
+- Your pet levels up, or its loyalty grows: a big announcement across the top middle of the screen ("DirtyHarry reached
+  level 31!", with its loyalty level under it) and the level-up fanfare, like your own level-up. /tips petlevel turns
+  it off or on (turning it on shows how it looks).
+- Pet tracker (hunters): a minimap button opens a small window with your pet's level and experience, loyalty rank,
+  happiness and training points (free and spent); right-click the button turns the announcements off or on. /tips pet
+  opens the window, /tips petbutton hides or shows the button, /tips petdebug shows what the game reports for the pet.
+  On WoW Forever the pet's loyalty, happiness and training points come from its C_PetInfo calls.
+- Pet loyalty pace: the window counts minutes out and pet experience since the last loyalty rise, and once it has seen
+  one rise, estimates how far along the next one is from how long the last one took.
+- Recipe tooltips: "Known by" now reads "Already knows", and "Could learn now" reads "Could learn".
+- GearScore and item level (character window, tooltips): an item the game won't give the details of no longer holds
+  them at "..." for good - after a few seconds it is left out. /tips gsdebug lists what it reads slot by slot.
+
 v1.2.16
 - Player tooltips: GearScore and item level wait until all of a player's gear has been read ("reading..." until
   then) and ask again next time if some was missing - right after an inspect the game can hand over only part of it, which
