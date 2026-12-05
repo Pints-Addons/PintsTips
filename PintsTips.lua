@@ -106,7 +106,11 @@ local function ReadGear(unit, into)
 	for s = 1, 19 do
 		local l = GetInventoryItemLink(unit, s)
 		if l then links[s] = l
-		elseif s ~= 4 and s ~= 19 and GetInventoryItemID and GetInventoryItemID(unit, s) then missing = missing + 1 end
+		elseif s ~= 4 and s ~= 19 and GetInventoryItemID then
+			-- (an empty slot can answer 0 rather than nothing: only a real item there counts as not handed over yet)
+			local id = GetInventoryItemID(unit, s)
+			if type(id) == "number" and not (Secret and issecretvalue(id)) and id > 0 then missing = missing + 1 end
+		end
 	end
 	return links, missing
 end
@@ -115,10 +119,20 @@ local loadTries = {}
 local function Score(unitOrGuid)
 	local guid = unitOrGuid
 	if type(unitOrGuid) == "string" and not unitOrGuid:find("^Player%-") then guid = SafeGUID(unitOrGuid) end
-	if not guid then return 0, 0 end
-	local links, class, missing = LinksFor(guid)
-	if not links then return 0, 0 end
-	if missing and missing > 0 then return 0, 0, false end      -- (part of their gear still unread: "reading...")
+	local tr = PT.gsTrace and print or function() end
+	if not guid then tr("  no guid"); return 0, 0 end
+	local links, class, missing
+	-- you: always your own worn gear, read fresh (an inspect of yourself - mousing over your own character - could leave
+	-- a half-read copy in the cache that the GUID check then picked up on WoW Forever: "..." for good)
+	if unitOrGuid == "player" or (type(unitOrGuid) == "string" and UnitIsUnit and SafeGUID("player") == guid) then
+		links = {}
+		for s = 1, 19 do links[s] = GetInventoryItemLink("player", s) end
+		class = select(2, UnitClass("player"))
+	else
+		links, class, missing = LinksFor(guid)
+	end
+	if not links then tr("  no links for guid"); return 0, 0 end
+	if missing and missing > 0 then tr("  missing " .. missing); return 0, 0, false end      -- (part of their gear still unread: "reading...")
 	local total, count, levels, ready = 0, 0, 0, true
 	local titan = 1
 	local mh, oh = links[16], links[17]
@@ -127,6 +141,7 @@ local function Score(unitOrGuid)
 		local link = links[s]
 		if link and s ~= 4 then
 			if not GetItemInfo(link) then
+				tr("  slot " .. s .. " not loaded (try " .. ((loadTries[link] or 0) + 1) .. ")")
 				-- (still loading: wait for it - but an item the game never hands the details of, after a few tries, is
 				-- left out rather than holding the score at "..." for good)
 				loadTries[link] = (loadTries[link] or 0) + 1
@@ -146,6 +161,7 @@ local function Score(unitOrGuid)
 	if ready and total > 0 and count > 0 then return math.floor(total), math.floor(levels / count), true end
 	-- everything read, but low-level or plain gear adds up to nothing: that's an answer too, not "still reading"
 	if ready and count > 0 then return 0, math.floor(levels / count), true end
+	tr("  ready " .. tostring(ready) .. " count " .. count .. " total " .. total)
 	return 0, 0, false
 end
 
@@ -174,7 +190,10 @@ function PT.GSDebug()
 			print(("  %d: %s  q=%s lv=%s %s score=%s"):format(s, l, tostring(q), tostring(lv), tostring(loc), tostring(sc)))
 		end
 	end
-	local a, b, c = Score("player")
+	PT.gsTrace = true
+	local ok, a, b, c = pcall(Score, "player")
+	PT.gsTrace = nil
+	if not ok then print("  error: " .. tostring(a)) end
 	print("  total: " .. tostring(a) .. "  iLvl " .. tostring(b) .. "  done " .. tostring(c))
 end
 PT.cache, PT.SafeGUID, PT.Known, PT.Secret = cache, SafeGUID, Known, Secret

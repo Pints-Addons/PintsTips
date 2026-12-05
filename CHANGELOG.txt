@@ -11,8 +11,11 @@ v1.2.17
 - Pet loyalty pace: the window counts minutes out and pet experience since the last loyalty rise, and once it has seen
   one rise, estimates how far along the next one is from how long the last one took.
 - Recipe tooltips: "Known by" now reads "Already knows", and "Could learn now" reads "Could learn".
-- GearScore and item level (character window, tooltips): an item the game won't give the details of no longer holds
-  them at "..." for good - after a few seconds it is left out. /tips gsdebug lists what it reads slot by slot.
+- GearScore and item level in your character window: no longer stuck at "..." - after you'd moused over your own
+  character, a half-read copy of your gear was used instead of what you're wearing - and empty slots (no neck or
+  trinket) counted as gear still to read, which also kept other players' scores at "reading...". An item the game won't give the
+  details of is also left out after a few seconds rather than holding them at "...". /tips gsdebug lists what it
+  reads slot by slot.
 
 v1.2.16
 - Player tooltips: GearScore and item level wait until all of a player's gear has been read ("reading..." until
