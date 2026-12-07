@@ -8,7 +8,7 @@ local function Hidden(v) return type(issecretvalue) == "function" and issecretva
 
 -- the splash: two lines, gold and white, fading in and out
 local splash
-local function Splash(line1, line2)
+local function Splash(line1, line2, quiet)
 	if not splash then
 		splash = CreateFrame("Frame", "PintsTipsPetSplash", UIParent)
 		splash:SetSize(900, 120); splash:SetPoint("TOP", UIParent, "TOP", 0, -170)
@@ -33,9 +33,13 @@ local function Splash(line1, line2)
 			else self:Hide() end
 		end)
 	end
+	-- (your own level-up sits lower: the game's own "Level 8" banner is up there at the same time)
+	splash:ClearAllPoints(); splash:SetPoint("TOP", UIParent, "TOP", 0, quiet and -300 or -170)
 	splash.t1:SetText(line1); splash.t2:SetText(line2 or "")
 	splash.age = 0; splash:SetAlpha(0); splash:Show()
 	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_LEVELUP) or 888, "Master")
+	-- (quiet: your own level-up - the game already says it in chat)
+	if quiet then return end
 	print("|cffd4a017Pint's|r Tips: " .. line1 .. (line2 and line2 ~= "" and (" - " .. line2) or ""))
 end
 PT.PetSplash = Splash
@@ -165,6 +169,8 @@ local function Check(fromEvent)
 	local was = last[name]
 	last[name] = { lvl = lvl, loy = loy or (was and was.loy) }
 	if not was or not fromEvent or (db and db.petLevel == false) then return end
+	-- (hunters only: a warlock's demon or a mage's elemental just levels with you - nothing to announce)
+	if select(2, UnitClass("player")) ~= "HUNTER" then return end
 	if lvl > (was.lvl or lvl) then
 		Splash(("%s reached level %d!"):format(name, lvl), loy and ("Loyalty level " .. loy .. (loyName and (" - " .. loyName) or "")) or nil)
 	elseif loy and was.loy and loy > was.loy then
@@ -185,6 +191,35 @@ f:SetScript("OnEvent", function(_, e, unit)
 	-- (the game updates the pet's level and loyalty a moment after the event)
 	C_Timer.After(0.3, function() pcall(Check, true) end)
 end)
+
+-- your own level-up: the same banner - "Rain Mon reached level 8!", what you gained under it, in your class colour
+-- /tips levelup turns it off or on
+local lv = CreateFrame("Frame")
+lv:RegisterEvent("PLAYER_LEVEL_UP")
+lv:SetScript("OnEvent", function(_, _, level, hp, power)
+	local db = PintsTipsDB
+	if db and db.levelBanner == false then return end
+	level = tonumber(level); if not level then return end
+	local name = UnitName("player") or "You"
+	local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[select(2, UnitClass("player")) or ""]
+	if cc then name = ("|cff%02x%02x%02x%s|r"):format(cc.r * 255, cc.g * 255, cc.b * 255, name) end
+	local gains = {}
+	hp, power = tonumber(hp), tonumber(power)
+	if hp and hp > 0 then gains[#gains + 1] = "+" .. hp .. " health" end
+	if power and power > 0 then
+		local _, ptoken = UnitPowerType("player")
+		gains[#gains + 1] = "+" .. power .. " " .. ((ptoken == "MANA" and "mana") or (ptoken == "RAGE" and "rage") or (ptoken == "ENERGY" and "energy") or "power")
+	end
+	if level >= 10 then gains[#gains + 1] = "a new talent point" end
+	if level >= (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60) then gains = { "The top - well done!" } end
+	Splash(name .. " reached level " .. level .. "!", table.concat(gains, ", "), true)
+end)
+function PT.ToggleLevelBanner()
+	local db = PintsTipsDB; if not db then return end
+	db.levelBanner = (db.levelBanner == false)
+	print("|cffd4a017Pint's|r Tips: level-up banner " .. (db.levelBanner and "on." or "off."))
+	if db.levelBanner then Splash((UnitName("player") or "You") .. " reached level 42!", "+31 health, +40 mana, a new talent point (how it looks)", true) end
+end
 
 function PT.TogglePetLevel()
 	local db = PintsTipsDB; if not db then return end

@@ -4,6 +4,7 @@
 --   Tooltip position: Blizzard's corner, at the cursor, or a spot you choose.
 -- Also provides TT_GS (GetScore / GetQuality / GetItemScore) so add-ons that read TacoTip's GearScore - Pint's Ledger,
 -- GearScore Log - keep working without TacoTip. Same GearScore maths as TacoTip / GearScoreLite, Classic scale.
+local tipFading   -- (the world tooltip is fading out: see RefreshTip)
 local ADDON = ...
 -- the modern game client (WoW Forever) keeps some answers "secret" from add-ons
 local Secret = type(issecretvalue) == "function"
@@ -239,6 +240,7 @@ local function ClassHex(unit)
 	return c and Hex(c.r, c.g, c.b) or "|cffffffff"
 end
 local function UnitTip(tt)
+	tt.ptUnitTip = true            -- (a mob or player's tooltip: the watch below may take it down)
 	if not db then return end
 	local _, unit = tt:GetUnit()
 	if not unit then local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus()); unit = f and f.unit end
@@ -587,6 +589,7 @@ local function HookTooltips()
 	-- quarter of a second instead (unless the tooltip has been filled with something else by then).
 	local fadeN = 0
 	hooksecurefunc(GameTooltip, "FadeOut", function(tt)
+		tipFading = true
 		fadeN = fadeN + 1
 		local n = fadeN
 		C_Timer.After(0.25, function()
@@ -594,6 +597,9 @@ local function HookTooltips()
 		end)
 	end)
 	pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function() fadeN = fadeN + 1 end)
+	GameTooltip:HookScript("OnShow", function() tipFading = nil end)
+	GameTooltip:HookScript("OnHide", function() tipFading = nil; GameTooltip.ptUnitTip = nil end)
+	pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function() GameTooltip.ptUnitTip = nil end)
 	hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tt, parent)
 		if not db or tt ~= GameTooltip then return end
 		if db.anchor == "cursor" then
@@ -767,6 +773,7 @@ SlashCmdList.PINTSTIPS = function(msg)
 	elseif msg == "notes" then if PT.ToggleNoteList then PT.ToggleNoteList() end
 	elseif msg == "starters" then if PT.ListStarters then PT.ListStarters() end
 	elseif msg == "drops" then if PT.ToggleMobDrops then PT.ToggleMobDrops() end
+	elseif msg == "levelup" then if PT.ToggleLevelBanner then PT.ToggleLevelBanner() end
 	elseif msg == "petlevel" then if PT.TogglePetLevel then PT.TogglePetLevel() end
 	elseif msg == "pet" then if PT.TogglePetWindow then PT.TogglePetWindow() end
 	elseif msg == "petbutton" then if PT.TogglePetButton then PT.TogglePetButton() end
@@ -825,6 +832,32 @@ local function SameGUID(u, g)
 	if type(issecretvalue) == "function" and (issecretvalue(x) or issecretvalue(g)) then return false end
 	return x ~= nil and x == g
 end
+-- Fill the world tooltip again (late gear, talents) - only while it's still showing the mob or player under the mouse,
+-- and not once it's fading: re-setting a fading tooltip stopped the fade and left it stuck on the screen.
+local function RefreshTip()
+	if not GameTooltip:IsShown() or tipFading or not UnitExists("mouseover") then return end
+	if GameTooltip:GetOwner() ~= UIParent then return end
+	local ok, _, u = pcall(GameTooltip.GetUnit, GameTooltip)
+	if not ok or not u or (type(issecretvalue) == "function" and issecretvalue(u)) then return end
+	GameTooltip:SetUnit("mouseover")
+end
+-- and a watch: a world tooltip still up with nobody under the mouse a moment later goes away
+do
+	local gone, acc = 0, 0
+	local w = CreateFrame("Frame")
+	w:SetScript("OnUpdate", function(_, el)
+		acc = acc + el
+		if acc < 0.1 then return end
+		local step = acc; acc = 0
+		if UnitExists("mouseover") then tipFading = nil end   -- (a new mob or player under the mouse)
+		if not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= UIParent or UnitExists("mouseover") then gone = 0; return end
+		-- (a unit's tooltip - known from our own note on it: in battlegrounds and on WoW Forever the game may not say
+		-- which unit a tooltip is for)
+		if not GameTooltip.ptUnitTip then gone = 0; return end
+		gone = gone + step
+		if gone > 0.6 then gone = 0; GameTooltip:Hide() end
+	end)
+end
 ---------------------------------------------------------------- events
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "INSPECT_READY", "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED", "UNIT_INVENTORY_CHANGED" }) do ev:RegisterEvent(e) end
@@ -866,12 +899,12 @@ ev:SetScript("OnEvent", function(_, e, a1)
 					if not cc.talents then cc.talents = InspectTalents(); more = more or cc.talents ~= nil end
 					if not cc.grid and PT.ReadGrid then cc.grid = PT.ReadGrid(true, u); more = more or cc.grid ~= nil end
 					if delay == 1.5 then cc.gridTried = true; more = true; if not cc.grid and PT.TalentFailed then PT.TalentFailed(u) end end
-					if more and GameTooltip:IsShown() and SameGUID("mouseover", guid) then GameTooltip:SetUnit("mouseover") end
+					if more and SameGUID("mouseover", guid) then RefreshTip() end
 				end)
 			end
 			if InspectFrame and InspectFrame:IsShown() then UpdateInspect(guid) end
 			if PT.dumpGUID == guid and PT.TalentDumpNow then PT.dumpGUID = nil; local du = unit; C_Timer.After(0.5, function() PT.TalentDumpNow(du) end) end
-			if GameTooltip:IsShown() and SameGUID("mouseover", guid) then GameTooltip:SetUnit("mouseover") end
+			if SameGUID("mouseover", guid) then RefreshTip() end
 		end
 		if inspecting and inspecting.guid == guid then
 			inspecting = nil
@@ -884,7 +917,7 @@ ev:SetScript("OnEvent", function(_, e, a1)
 		-- item data arriving can finish a "GearScore: reading..." line on the tooltip you're looking at
 		if e == "GET_ITEM_INFO_RECEIVED" and not tipPending and GameTooltip:IsShown() and UnitIsPlayer("mouseover") and cache[SafeGUID("mouseover") or ""] then
 			tipPending = true
-			C_Timer.After(0.2, function() tipPending = nil; if GameTooltip:IsShown() and UnitExists("mouseover") then GameTooltip:SetUnit("mouseover") end end)
+			C_Timer.After(0.2, function() tipPending = nil; RefreshTip() end)
 		end
 		if not charPending then charPending = true; C_Timer.After(0.5, function() charPending = nil; if PaperDollFrame and PaperDollFrame:IsShown() then PT.UpdateChar() end end) end
 	end
