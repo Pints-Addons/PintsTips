@@ -198,6 +198,39 @@ function PT.GSDebug()
 	print("  total: " .. tostring(a) .. "  iLvl " .. tostring(b) .. "  done " .. tostring(c))
 end
 PT.cache, PT.SafeGUID, PT.Known, PT.Secret = cache, SafeGUID, Known, Secret
+-- someone in your party fighting (Shift and Ctrl over Pint's Heals' bars cast then): the Shift talents and Ctrl gear
+-- windows stay away. Only a 5-man party counts - in a raid or battleground someone is always fighting somewhere, and
+-- that kept both windows from ever showing there; there only your own fight counts.
+-- the Shift talents / Ctrl gear windows while they wait for an inspect: try again every half second, up to 6 seconds
+-- per player, while the tooltip is still up on them (the window then fills in as soon as the answer is there)
+local retry = {}
+function PT.PeekRetry(kind, fn)
+	local guid = SafeGUID("mouseover")
+	if not guid then return end
+	local r = retry[kind]
+	if not r or r.guid ~= guid then r = { guid = guid, start = GetTime() }; retry[kind] = r end
+	if r.waiting or GetTime() - r.start > 6 then return end
+	r.waiting = true
+	C_Timer.After(0.5, function()
+		r.waiting = nil
+		if retry[kind] ~= r or not GameTooltip:IsShown() or SafeGUID("mouseover") ~= guid then return end
+		-- (the inspect lock is let go after a second, so a request that was never answered gets asked again)
+		if PT.ReleaseInspect then PT.ReleaseInspect(1) end
+		fn()
+	end)
+end
+function PT.PartyFighting()
+	if InCombatLockdown() or UnitAffectingCombat("player") then return true end
+	if IsInRaid and IsInRaid() then return false end
+	for i = 1, 4 do
+		local u = "party" .. i
+		if UnitExists(u) then
+			local ok, c = pcall(UnitAffectingCombat, u)
+			if ok and Known(c) then return true end
+		end
+	end
+	return false
+end
 
 local function InspectTalents()
 	local out = {}
@@ -230,6 +263,7 @@ local function TryInspect(unit)
 	if quiet then C_Timer.After(0.3, function() UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE") end) end
 end
 PT.TryInspect = TryInspect
+function PT.ReleaseInspect(age) if inspecting and GetTime() - inspecting.at > (age or 2) then inspecting = nil end end
 
 ---------------------------------------------------------------- player tooltips
 local function Hex(r, g, b) return ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255) end
@@ -246,6 +280,8 @@ local function UnitTip(tt)
 	if not unit then local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus()); unit = f and f.unit end
 	-- Shift held: the talent trees beside the tooltip (Talents.lua)
 	if PT.TalentPeek then PT.TalentPeek(tt, (unit and not (type(issecretvalue) == "function" and issecretvalue(unit))) and unit or nil) end
+	-- Ctrl held: their worn gear beside the tooltip (GearPeek.lua)
+	if PT.GearPeek then PT.GearPeek(tt, (unit and not (type(issecretvalue) == "function" and issecretvalue(unit))) and unit or nil) end
 	-- (WoW Forever can hand over a hidden "secret" unit, which add-ons may not look up: leave that tooltip alone)
 	if not unit or (type(issecretvalue) == "function" and issecretvalue(unit)) or not UnitExists(unit) then return end
 	if not db.inCombat and InCombatLockdown() then return end
@@ -773,6 +809,7 @@ SlashCmdList.PINTSTIPS = function(msg)
 	elseif msg == "notes" then if PT.ToggleNoteList then PT.ToggleNoteList() end
 	elseif msg == "starters" then if PT.ListStarters then PT.ListStarters() end
 	elseif msg == "drops" then if PT.ToggleMobDrops then PT.ToggleMobDrops() end
+	elseif msg == "gear" then if PT.ToggleGearPeek then PT.ToggleGearPeek() end
 	elseif msg == "levelup" then if PT.ToggleLevelBanner then PT.ToggleLevelBanner() end
 	elseif msg == "petlevel" then if PT.TogglePetLevel then PT.TogglePetLevel() end
 	elseif msg == "pet" then if PT.TogglePetWindow then PT.TogglePetWindow() end

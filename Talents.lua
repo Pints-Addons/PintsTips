@@ -491,7 +491,7 @@ function PT.TalentPeek(tt, unit)
 	if not db or db.talentPeek == false or tt ~= GameTooltip then return Hide() end
 	if InCombatLockdown() then return Hide() end   -- (never in a fight: Shift is busy there)
 	-- (nor while anyone in your group is fighting, nor over Pint's Heals' bars - Shift-click casts there)
-	if _G.PintsHeals and PintsHeals.InFight and PintsHeals.InFight() then return Hide() end
+	if PT.PartyFighting() then return Hide() end
 	local own = tt.GetOwner and tt:GetOwner()
 	if own and own.GetName and (own:GetName() or ""):find("^PintsHeals") then return Hide() end
 	if not IsShiftKeyDown() or not unit or not UnitIsPlayer(unit) then return Hide() end
@@ -510,6 +510,9 @@ function PT.TalentPeek(tt, unit)
 	elseif CheckInteractDistance and not PT.Secret and not CheckInteractDistance(unit, 1) then why = "Too far away - get within about 28 yards."
 	else why = "Reading..."; PT.TryInspect(unit, true) end
 	Show(tt, name, cls, nil, why)
+	-- still waiting (the game takes one inspect at a time, and one can go unanswered): look again shortly, asking again
+	-- if need be, instead of waiting for the mouse to leave and come back
+	if not (c and c.gridTried) then PT.PeekRetry("talents", function() PT.TalentPeek(GameTooltip, "mouseover") end) end
 end
 
 -- pressing or letting go of Shift while the tooltip is up

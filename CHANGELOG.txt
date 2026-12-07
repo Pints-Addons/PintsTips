@@ -1,5 +1,16 @@
 Pint's Tips - Changelog
 
+v1.2.19
+- Hold Ctrl over a player (out of combat) to see the gear they're wearing beside the tooltip, laid out like the
+  character window: each item with its icon and item level, the average item level, and enchantable slots with no
+  enchant flagged in red. Shift still shows their talents. Same inspect as GearScore: within about 28 yards; once read
+  it stays for a couple of minutes. /tips gear turns it off or on.
+- Shift (talents) and Ctrl (gear) work in raids and battlegrounds again: they waited for the whole raid to be out of
+  combat, which in a battleground never happens. Now only your own fight, or your 5-man party's, holds them back.
+- Shift / Ctrl windows that said "Reading..." (or "Too far away") fill in by themselves: they look again every half
+  second for a few seconds, asking again if the first inspect went unanswered, instead of needing the mouse moved off
+  and back.
+
 v1.2.18
 - Your own level-up gets the banner too: "Rain Mon reached level 8!" in your class colour across the top of the screen,
   with what you gained under it (health, mana, a new talent point) and the level-up fanfare. /tips levelup turns it off or on.
