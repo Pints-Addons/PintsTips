@@ -24,8 +24,21 @@ PT.Notes = Notes
 ---------------------------------------------------------------- kills
 -- Classic Era: the combat log's "party kill" (yours or your group's, grey mobs too). WoW Forever keeps the combat log
 -- from add-ons, so there the "X dies, you gain N experience" line counts it (mobs that give experience).
-local function Kill(name)
+-- On WoW Forever the experience line only comes while you still gain experience - at level 60 nothing was counted. So
+-- the creatures you can see (target, focus, mouse, nameplates) are also watched: one that was alive and yours (tagged
+-- by you or your group) and is now dead is a kill - once per creature. The two ways don't count the same kill twice.
+local recent = {}      -- [name] = time of the last kill counted that way ("xp" or "seen")
+local function Kill(name, how)
 	if type(name) ~= "string" or S(name) or name == "" then return end
+	if how then
+		-- (each kill counted one way waits 3 seconds for the other way's word on it, which is then not counted again)
+		local other = how == "xp" and "seen" or "xp"
+		local r = recent[name]
+		if not r or GetTime() - r.t > 3 then r = { xp = 0, seen = 0 }; recent[name] = r end
+		r.t = GetTime()
+		if r[other] > 0 then r[other] = r[other] - 1; return end
+		r[how] = r[how] + 1
+	end
 	local h = Hist(); if not h then return end
 	h.kills[name] = (h.kills[name] or 0) + 1
 	if PT.OnKill then PT.OnKill(name, h.kills[name]) end
@@ -101,13 +114,47 @@ ev:SetScript("OnEvent", function(_, e, msg)
 	elseif e == "CHAT_MSG_COMBAT_XP_GAIN" then
 		if not SECRET or type(msg) ~= "string" or S(msg) then return end
 		local name = (XP_KILL and msg:match(XP_KILL)) or (XP_KILL_GROUP and msg:match(XP_KILL_GROUP)) or (XP_KILL_RAID and msg:match(XP_KILL_RAID))
-		if name then Kill(name) end
+		if name then Kill(name, "xp") end
 	elseif e == "CHAT_MSG_SYSTEM" then
 		Duel(msg)
 	elseif e == "PLAYER_LOGIN" then
 		C_Timer.NewTicker(30, GroupTick)
 	end
 end)
+
+-- (WoW Forever) a creature seen alive and yours, then seen dead
+if SECRET then
+	local alive, counted = {}, {}
+	local function K(v) if S(v) then return nil end return v end
+	local function Look(u)
+		if not u or not UnitExists(u) then return end
+		local guid = K(UnitGUID(u))
+		if type(guid) ~= "string" or not guid:find("^Creature") then return end
+		local dead = K(UnitIsDead(u))
+		if dead == nil then return end
+		if not dead then
+			if K(UnitCanAttack("player", u)) and not K(UnitPlayerControlled(u)) then
+				local n = K(UnitName(u))
+				if n then alive[guid] = { n, K(UnitIsTapDenied and UnitIsTapDenied(u)) } end
+			end
+		elseif alive[guid] and not counted[guid] then
+			local a = alive[guid]; alive[guid] = nil
+			-- (tagged by someone else: not your kill)
+			local denied = K(UnitIsTapDenied and UnitIsTapDenied(u))
+			if denied == nil then denied = a[2] end
+			if not denied then counted[guid] = true; Kill(a[1], "seen") end
+		end
+	end
+	local kf = CreateFrame("Frame")
+	for _, e in ipairs({ "UNIT_HEALTH", "UNIT_FLAGS", "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_FOCUS_CHANGED" }) do pcall(kf.RegisterEvent, kf, e) end
+	kf:SetScript("OnEvent", function(_, e, u)
+		if e == "PLAYER_TARGET_CHANGED" then u = "target" elseif e == "UPDATE_MOUSEOVER_UNIT" then u = "mouseover" elseif e == "PLAYER_FOCUS_CHANGED" then u = "focus" end
+		if type(u) ~= "string" or S(u) then return end
+		if u == "target" or u == "focus" or u == "mouseover" or u:find("^nameplate") then pcall(Look, u) end
+	end)
+	-- (old entries let go now and then)
+	C_Timer.NewTicker(300, function() if next(alive) then local n = 0; for _ in pairs(alive) do n = n + 1 end; if n > 400 then wipe(alive) end end; if next(counted) then local n = 0; for _ in pairs(counted) do n = n + 1 end; if n > 2000 then wipe(counted) end end end)
+end
 
 ---------------------------------------------------------------- "Added in WoW Forever"
 -- Classic's items and creatures all have low numbers; the ones the game added for Forever have very high ones
@@ -149,7 +196,11 @@ function PT.UnitExtras(tt, unit, isPlayer)
 		end
 		if db.notesTips ~= false then AddNoteLines(tt, Notes()["player:" .. name]) end
 	else
-		if db.unitHistory ~= false and h and UnitCanAttack("player", unit) then
+		-- (a corpse can't be attacked any more: still show it on enemies' corpses)
+		local enemy = UnitCanAttack("player", unit)
+		if S(enemy) then enemy = nil end
+		if not enemy then local dead = UnitIsDead(unit); local fr = UnitIsFriend("player", unit); enemy = not S(dead) and dead and not S(fr) and not fr end
+		if db.unitHistory ~= false and h and enemy then
 			local k = h.kills[name]
 			if k then tt:AddLine("|cffd4a017Killed:|r " .. k, 1, 1, 1) end
 		end
