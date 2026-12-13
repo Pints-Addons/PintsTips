@@ -1,5 +1,12 @@
 Pint's Tips - Changelog
 
+v1.2.21
+- Gathering (Classic Era): hovering herbs or ore on the minimap colours each name for a skill-up - red too low, orange sure, yellow
+  likely, green now and then, grey never - with the skill it needs after it ("Earthroot (15)"). WoW Forever hides that
+  tooltip's text from add-ons, so there a colour key shows in a small box just left of the minimap instead: every herb (or ore) that still gives you
+  skill-ups, plus the next one up in red, each in its colour - match the name yourself. Only while you're tracking herbs
+  or minerals.
+
 v1.2.20
 - Kill counts ("Killed: 12" on enemies' tooltips) count again on WoW Forever at level 60: they came only from the
   experience message, which stops at the level cap. Now a creature you see alive and tagged by you or your group, then
